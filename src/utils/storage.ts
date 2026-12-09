@@ -1,5 +1,10 @@
 import { DEFAULT_PLAN } from '../data/defaultPlan';
-import { AppSettings, PersistedState, WorkoutSession } from '../types';
+import { AppSettings, DayId, PersistedState, WorkoutSession } from '../types';
+import {
+  advanceRotationIfNeeded,
+  DEFAULT_ROTATION_ORDER,
+  getTodayDateStr,
+} from './workoutHelpers';
 
 const STORAGE_KEY = 'healthy_workout_tracker_v1';
 
@@ -10,12 +15,30 @@ export const DEFAULT_SETTINGS: AppSettings = {
   soundEnabled: true,
 };
 
+function sanitizeRotationQueue(rawQueue: unknown): DayId[] {
+  if (!Array.isArray(rawQueue)) return [...DEFAULT_ROTATION_ORDER];
+  const validIds = new Set<DayId>(DEFAULT_ROTATION_ORDER);
+  const seen = new Set<DayId>();
+  const cleaned: DayId[] = [];
+  for (const item of rawQueue) {
+    if (typeof item === 'string' && validIds.has(item as DayId) && !seen.has(item as DayId)) {
+      seen.add(item as DayId);
+      cleaned.push(item as DayId);
+    }
+  }
+  for (const id of DEFAULT_ROTATION_ORDER) {
+    if (!seen.has(id)) cleaned.push(id);
+  }
+  return cleaned;
+}
+
 export function getDefaultState(): PersistedState {
   return {
     version: 1,
     plan: structuredClone(DEFAULT_PLAN),
     sessions: {},
     settings: { ...DEFAULT_SETTINGS },
+    rotationQueue: [...DEFAULT_ROTATION_ORDER],
   };
 }
 
@@ -24,7 +47,7 @@ export function loadPersistedState(): PersistedState {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return getDefaultState();
     const parsed = JSON.parse(raw) as Partial<PersistedState>;
-    return {
+    const initial: PersistedState = {
       version: 1,
       plan:
         Array.isArray(parsed.plan) && parsed.plan.length === 7
@@ -38,7 +61,10 @@ export function loadPersistedState(): PersistedState {
         ...DEFAULT_SETTINGS,
         ...(parsed.settings ?? {}),
       },
+      rotationQueue: sanitizeRotationQueue(parsed.rotationQueue),
+      lastRotatedSessionKey: parsed.lastRotatedSessionKey,
     };
+    return advanceRotationIfNeeded(initial, getTodayDateStr());
   } catch {
     return getDefaultState();
   }
@@ -57,7 +83,7 @@ export function exportSessionsToCSV(
 ): string {
   const header = [
     'Date',
-    'Day',
+    'Workout ID',
     'Workout',
     'Exercise',
     'Set',
@@ -88,6 +114,7 @@ export function exportSessionsToCSV(
       ex.sets.forEach((set, idx) => {
         if (
           !set.completed &&
+          !set.tillFailure &&
           set.weight == null &&
           set.reps == null &&
           set.seconds == null &&
@@ -95,6 +122,7 @@ export function exportSessionsToCSV(
         ) {
           return;
         }
+        const repsExport = set.tillFailure ? 'Till failure' : set.reps;
         rows.push(
           [
             escapeCsv(session.date),
@@ -104,7 +132,7 @@ export function exportSessionsToCSV(
             idx + 1,
             escapeCsv(set.weight),
             escapeCsv(session.unit),
-            escapeCsv(set.reps),
+            escapeCsv(repsExport),
             escapeCsv(set.seconds),
             escapeCsv(set.minutes),
             set.completed ? 'Yes' : 'No',

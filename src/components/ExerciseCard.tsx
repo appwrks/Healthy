@@ -17,6 +17,8 @@ import {
 } from '../types';
 import { formatSetSummary } from '../utils/workoutHelpers';
 
+const REP_PRESETS = [5, 10, 15, 20, 25] as const;
+
 interface ExerciseCardProps {
   template: ExerciseTemplate;
   log: ExerciseSessionLog;
@@ -69,7 +71,7 @@ export function ExerciseCard({
 
   const adjustNumber = (
     idx: number,
-    field: 'weight' | 'reps' | 'seconds' | 'minutes',
+    field: 'weight' | 'seconds' | 'minutes',
     delta: number
   ) => {
     const current = log.sets[idx]?.[field] ?? 0;
@@ -88,12 +90,16 @@ export function ExerciseCard({
         previous.log.sets[idx] ??
         previous.log.sets[previous.log.sets.length - 1];
       if (prevSet) {
-        if (
-          template.trackingMode === 'weight_reps' &&
-          current.reps == null &&
-          prevSet.reps != null
-        ) {
-          patch.reps = prevSet.reps;
+        if (template.trackingMode === 'weight_reps') {
+          if (current.reps == null && !current.tillFailure) {
+            if (prevSet.tillFailure) {
+              patch.tillFailure = true;
+              patch.reps = null;
+            } else if (prevSet.reps != null) {
+              patch.reps = prevSet.reps;
+              patch.tillFailure = false;
+            }
+          }
           if (current.weight == null && prevSet.weight != null) {
             patch.weight = prevSet.weight;
           }
@@ -127,6 +133,7 @@ export function ExerciseCard({
       id: newId,
       weight: last?.weight ?? template.defaultWeight ?? null,
       reps: last?.reps ?? null,
+      tillFailure: last?.tillFailure ?? false,
       seconds: last?.seconds ?? null,
       minutes: last?.minutes ?? null,
       completed: false,
@@ -251,6 +258,10 @@ export function ExerciseCard({
         {log.sets.map((set, idx) => {
           const prevSet = previous?.log.sets[idx];
           const setNum = idx + 1;
+          const isCustomReps =
+            !set.tillFailure &&
+            set.reps != null &&
+            !(REP_PRESETS as readonly number[]).includes(set.reps);
 
           return (
             <div
@@ -263,7 +274,7 @@ export function ExerciseCard({
 
               {template.trackingMode === 'weight_reps' && (
                 <>
-                  <div className="stepper-field">
+                  <div className="stepper-field stepper-field--weight">
                     <label
                       htmlFor={`${template.id}-w-${idx}`}
                       className="stepper-field__label"
@@ -283,7 +294,7 @@ export function ExerciseCard({
                         id={`${template.id}-w-${idx}`}
                         type="text"
                         inputMode="decimal"
-                        enterKeyHint="next"
+                        enterKeyHint="done"
                         placeholder={
                           prevSet?.weight != null
                             ? String(prevSet.weight)
@@ -308,45 +319,52 @@ export function ExerciseCard({
                     </div>
                   </div>
 
-                  <div className="stepper-field">
-                    <label
-                      htmlFor={`${template.id}-r-${idx}`}
+                  <div className="rep-presets-field">
+                    <span
+                      id={`${template.id}-rep-lbl-${idx}`}
                       className="stepper-field__label"
                     >
                       {template.perSide ? 'Reps / side' : 'Reps'}
-                    </label>
-                    <div className="stepper-field__control">
+                      {isCustomReps ? ` (${set.reps})` : ''}
+                    </span>
+                    <div
+                      className="rep-presets-group"
+                      role="group"
+                      aria-labelledby={`${template.id}-rep-lbl-${idx}`}
+                    >
+                      {REP_PRESETS.map((val) => {
+                        const selected = !set.tillFailure && set.reps === val;
+                        return (
+                          <button
+                            key={val}
+                            type="button"
+                            className={`rep-btn ${selected ? 'is-selected' : ''}`}
+                            aria-pressed={selected}
+                            onClick={() =>
+                              updateSet(idx, {
+                                reps: val,
+                                tillFailure: false,
+                              })
+                            }
+                          >
+                            {val}
+                          </button>
+                        );
+                      })}
                       <button
                         type="button"
-                        className="stepper-btn"
-                        onClick={() => adjustNumber(idx, 'reps', -1)}
-                        aria-label={`Decrease set ${setNum} reps by 1`}
-                      >
-                        <Minus size={14} aria-hidden="true" />
-                      </button>
-                      <input
-                        id={`${template.id}-r-${idx}`}
-                        type="text"
-                        inputMode="numeric"
-                        enterKeyHint="done"
-                        placeholder={
-                          prevSet?.reps != null ? String(prevSet.reps) : '0'
-                        }
-                        value={set.reps == null ? '' : String(set.reps)}
-                        onChange={(e) =>
+                        className={`rep-btn rep-btn--failure ${
+                          set.tillFailure ? 'is-selected' : ''
+                        }`}
+                        aria-pressed={Boolean(set.tillFailure)}
+                        onClick={() =>
                           updateSet(idx, {
-                            reps: parseNumericInput(e.target.value),
+                            reps: null,
+                            tillFailure: true,
                           })
                         }
-                        className="num-input"
-                      />
-                      <button
-                        type="button"
-                        className="stepper-btn"
-                        onClick={() => adjustNumber(idx, 'reps', 1)}
-                        aria-label={`Increase set ${setNum} reps by 1`}
                       >
-                        <Plus size={14} aria-hidden="true" />
+                        Till failure
                       </button>
                     </div>
                   </div>
@@ -411,7 +429,7 @@ export function ExerciseCard({
                       type="button"
                       className="stepper-btn"
                       onClick={() => adjustNumber(idx, 'minutes', -5)}
-                      aria-label={`Decrease duration by 5 minutes`}
+                      aria-label="Decrease duration by 5 minutes"
                     >
                       <Minus size={14} aria-hidden="true" />
                     </button>
@@ -435,7 +453,7 @@ export function ExerciseCard({
                       type="button"
                       className="stepper-btn"
                       onClick={() => adjustNumber(idx, 'minutes', 5)}
-                      aria-label={`Increase duration by 5 minutes`}
+                      aria-label="Increase duration by 5 minutes"
                     >
                       <Plus size={14} aria-hidden="true" />
                     </button>

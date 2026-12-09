@@ -429,16 +429,52 @@ textarea {
   font-variant-numeric: tabular-nums;
 }
 
-.date-bar__meta {
+.workout-override-picker {
   display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.workout-override-picker__label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.select-input--compact {
+  inline-size: auto;
+  min-inline-size: 13rem;
+  min-block-size: var(--target-size);
+  padding: 0.35rem 0.65rem;
+}
+
+.queue-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--surface-elevated);
+  color: var(--text-muted);
+}
+
+.queue-badge.is-up-next {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.summary-card__bottom {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
 }
 
-.date-bar__readable {
-  font-weight: 600;
-  color: var(--text-muted);
-  font-size: 0.92rem;
+.summary-card__bottom .session-note-wrap {
+  flex: 1 1 220px;
+  min-inline-size: 0;
 }
 
 /* Day Tablist */
@@ -803,6 +839,62 @@ textarea {
 
 .stepper-field--wide {
   flex: 1 1 200px;
+}
+
+.stepper-field--weight {
+  flex: 0 1 154px;
+}
+
+.rep-presets-field {
+  flex: 1 1 250px;
+  min-inline-size: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.rep-presets-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.rep-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
+  padding: 0.3rem 0.65rem;
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.rep-btn:hover {
+  border-color: var(--accent);
+}
+
+.rep-btn.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.rep-btn--failure {
+  padding-inline: 0.75rem;
+  font-weight: 600;
+}
+
+.rep-btn--failure.is-selected {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .stepper-field__label {

@@ -7,9 +7,11 @@ import {
   formatReadableDate,
   getStartOfWeekDateStr,
   getTodayDateStr,
-  makeSessionKey,
+  sessionHasActivity,
   shiftDateStr,
 } from '../utils/workoutHelpers';
+
+const WEEKDAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 interface HistoryViewProps {
   plan: DayPlan[];
@@ -34,7 +36,6 @@ export function HistoryView({
         day.exercises.map((ex) => ({
           ...ex,
           dayId: day.id,
-          dayLabel: day.label,
           dayTitle: day.title,
         }))
       ),
@@ -42,7 +43,10 @@ export function HistoryView({
   );
 
   const [selectedExId, setSelectedExId] = useState<string>(() => {
-    if (initialExerciseId && allExercises.some((e) => e.id === initialExerciseId)) {
+    if (
+      initialExerciseId &&
+      allExercises.some((e) => e.id === initialExerciseId)
+    ) {
       return initialExerciseId;
     }
     return allExercises[0]?.id ?? '';
@@ -60,18 +64,24 @@ export function HistoryView({
 
   const todayStr = getTodayDateStr();
   const weekStart = getStartOfWeekDateStr(todayStr);
+
   const weekDays = useMemo(
     () =>
-      plan.map((day, idx) => {
+      WEEKDAY_NAMES.map((weekdayLabel, idx) => {
         const dateStr = shiftDateStr(weekStart, idx);
-        const key = makeSessionKey(dateStr, day.id);
-        const session = sessions[key];
-        const stats = computeSessionStats(day, session);
+        const daySessions = Object.values(sessions).filter(
+          (s) => s.date === dateStr && sessionHasActivity(s)
+        );
+        const primarySession = daySessions[0];
+        const matchedPlan = primarySession
+          ? plan.find((p) => p.id === primarySession.dayId)
+          : undefined;
         return {
-          day,
+          weekdayLabel,
           dateStr,
-          hasLogged: stats.completedSets > 0,
-          stats,
+          hasLogged: daySessions.length > 0,
+          primarySession,
+          workoutTitle: matchedPlan?.title ?? primarySession?.dayTitle ?? null,
         };
       }),
     [plan, weekStart, sessions]
@@ -87,7 +97,10 @@ export function HistoryView({
         })
         .filter((item) => {
           if (!item.stats) return Object.keys(item.session.exercises).length > 0;
-          return item.stats.completedSets > 0 || Boolean(item.session.sessionNote?.trim());
+          return (
+            item.stats.completedSets > 0 ||
+            Boolean(item.session.sessionNote?.trim())
+          );
         })
         .sort((a, b) => (a.session.date > b.session.date ? -1 : 1)),
     [sessions, plan]
@@ -99,7 +112,6 @@ export function HistoryView({
   const bestSeconds = historyPoints.reduce((m, p) => Math.max(m, p.maxSeconds), 0);
   const bestMinutes = historyPoints.reduce((m, p) => Math.max(m, p.totalMinutes), 0);
 
-  // Chart data
   const chartMetricValues = historyPoints.map((p) => {
     if (!activeEx) return 0;
     if (activeEx.trackingMode === 'timed_sec') return p.maxSeconds;
@@ -206,29 +218,38 @@ export function HistoryView({
         </div>
 
         <div className="week-strip">
-          {weekDays.map(({ day, dateStr, hasLogged, stats }) => {
-            const isToday = dateStr === todayStr;
-            return (
-              <button
-                key={day.id}
-                type="button"
-                className={`week-pill ${hasLogged ? 'is-logged' : ''} ${
-                  isToday ? 'is-today' : ''
-                }`}
-                onClick={() => onJumpToSession(dateStr, day.id)}
-              >
-                <span className="week-pill__day">{day.shortLabel}</span>
-                <span className="week-pill__date">{dateStr.slice(5)}</span>
-                <span className="week-pill__status">
-                  {hasLogged
-                    ? `${stats.completedSets}/${stats.totalTargetSets}`
-                    : isToday
-                      ? 'Today'
-                      : '—'}
-                </span>
-              </button>
-            );
-          })}
+          {weekDays.map(
+            ({
+              weekdayLabel,
+              dateStr,
+              hasLogged,
+              primarySession,
+              workoutTitle,
+            }) => {
+              const isToday = dateStr === todayStr;
+              return (
+                <button
+                  key={dateStr}
+                  type="button"
+                  className={`week-pill ${hasLogged ? 'is-logged' : ''} ${
+                    isToday ? 'is-today' : ''
+                  }`}
+                  onClick={() =>
+                    onJumpToSession(
+                      dateStr,
+                      primarySession?.dayId ?? plan[0].id
+                    )
+                  }
+                >
+                  <span className="week-pill__day">{weekdayLabel}</span>
+                  <span className="week-pill__date">{dateStr.slice(5)}</span>
+                  <span className="week-pill__status">
+                    {workoutTitle ? workoutTitle : isToday ? 'Today' : '—'}
+                  </span>
+                </button>
+              );
+            }
+          )}
         </div>
       </section>
 
@@ -252,10 +273,7 @@ export function HistoryView({
             onChange={(e) => setSelectedExId(e.target.value)}
           >
             {plan.map((day) => (
-              <optgroup
-                key={day.id}
-                label={`${day.label}: ${day.title}`}
-              >
+              <optgroup key={day.id} label={day.title}>
                 {day.exercises.map((ex) => (
                   <option key={ex.id} value={ex.id}>
                     {ex.name}
@@ -269,8 +287,8 @@ export function HistoryView({
         {historyPoints.length === 0 ? (
           <p className="empty-state">
             No completed sessions logged yet for{' '}
-            <strong>{activeEx?.name}</strong>. Log a set in the Daily Tracker to
-            start seeing progression trends and PRs.
+            <strong>{activeEx?.name}</strong>. Log a set in the Workout tracker
+            to start seeing progression trends and PRs.
           </p>
         ) : (
           <>
@@ -385,7 +403,7 @@ export function HistoryView({
                   <div className="session-item__title-row">
                     <strong>{formatReadableDate(session.date)}</strong>
                     <span className="badge badge-target">
-                      {day ? `${day.label}: ${day.title}` : session.dayTitle}
+                      {day ? day.title : session.dayTitle}
                     </span>
                   </div>
                   <p className="session-item__meta">

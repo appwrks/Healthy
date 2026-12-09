@@ -3,20 +3,21 @@ import {
   DayPlan,
   ExerciseSessionLog,
   ExerciseTemplate,
+  PersistedState,
   SetLog,
   TrackingMode,
   UnitPreference,
   WorkoutSession,
 } from '../types';
 
-const JS_DAY_TO_ID: DayId[] = [
-  'sunday',
+export const DEFAULT_ROTATION_ORDER: DayId[] = [
   'monday',
   'tuesday',
   'wednesday',
   'thursday',
   'friday',
   'saturday',
+  'sunday',
 ];
 
 export function getTodayDateStr(): string {
@@ -25,12 +26,6 @@ export function getTodayDateStr(): string {
   const m = String(now.getMonth() + 1).padStart(2, '0');
   const d = String(now.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
-}
-
-export function getDayIdFromDate(dateStr: string): DayId {
-  const [y, m, d] = dateStr.split('-').map(Number);
-  const dt = new Date(y, (m || 1) - 1, d || 1);
-  return JS_DAY_TO_ID[dt.getDay()];
 }
 
 export function shiftDateStr(dateStr: string, deltaDays: number): string {
@@ -58,6 +53,70 @@ export function makeSessionKey(date: string, dayId: DayId): string {
   return `${date}::${dayId}`;
 }
 
+export function setHasData(set: SetLog): boolean {
+  return (
+    set.completed ||
+    Boolean(set.tillFailure) ||
+    (set.reps != null && set.reps > 0) ||
+    (set.seconds != null && set.seconds > 0) ||
+    (set.minutes != null && set.minutes > 0)
+  );
+}
+
+export function sessionHasActivity(session: WorkoutSession): boolean {
+  return Object.values(session.exercises).some((ex) =>
+    ex.sets.some((set) => setHasData(set))
+  );
+}
+
+export function moveWorkoutToFront(
+  queue: DayId[],
+  workoutId: DayId
+): DayId[] {
+  const filtered = queue.filter((id) => id !== workoutId);
+  return [workoutId, ...filtered];
+}
+
+export function moveWorkoutToBack(
+  queue: DayId[],
+  workoutId: DayId
+): DayId[] {
+  const filtered = queue.filter((id) => id !== workoutId);
+  return [...filtered, workoutId];
+}
+
+/**
+ * Checks if there is a past logged session (date < todayStr) that has not yet
+ * rotated its workout to the back of the queue. If so, rotates the most recent
+ * past workout to the back while keeping the rest of the ordering intact.
+ */
+export function advanceRotationIfNeeded(
+  state: PersistedState,
+  todayStr: string
+): PersistedState {
+  const pastActiveSessions = Object.values(state.sessions)
+    .filter((s) => s.date < todayStr && sessionHasActivity(s))
+    .sort((a, b) => {
+      if (a.date !== b.date) return a.date > b.date ? -1 : 1;
+      return a.updatedAt > b.updatedAt ? -1 : 1;
+    });
+
+  const latestPast = pastActiveSessions[0];
+  if (!latestPast) return state;
+  if (state.lastRotatedSessionKey === latestPast.id) return state;
+
+  const baseQueue =
+    state.rotationQueue && state.rotationQueue.length === 7
+      ? state.rotationQueue
+      : [...DEFAULT_ROTATION_ORDER];
+
+  return {
+    ...state,
+    rotationQueue: moveWorkoutToBack(baseQueue, latestPast.dayId),
+    lastRotatedSessionKey: latestPast.id,
+  };
+}
+
 export function createEmptySet(
   trackingMode: TrackingMode,
   defaultWeight?: number
@@ -76,6 +135,7 @@ export function createEmptySet(
     id,
     weight: defaultWeight ?? null,
     reps: null,
+    tillFailure: false,
     completed: false,
   };
 }
@@ -107,14 +167,7 @@ export function findPreviousExerciseLog(
   for (const session of candidates) {
     const log = session.exercises[exerciseId];
     if (!log) continue;
-    const hasData = log.sets.some(
-      (set) =>
-        set.completed ||
-        (set.reps != null && set.reps > 0) ||
-        (set.seconds != null && set.seconds > 0) ||
-        (set.minutes != null && set.minutes > 0)
-    );
-    if (hasData) {
+    if (log.sets.some((set) => setHasData(set))) {
       return { date: session.date, unit: session.unit, log };
     }
   }
@@ -125,13 +178,7 @@ export function formatSetSummary(
   log: ExerciseSessionLog,
   unit: UnitPreference
 ): string {
-  const activeSets = log.sets.filter(
-    (s) =>
-      s.completed ||
-      (s.reps != null && s.reps > 0) ||
-      (s.seconds != null && s.seconds > 0) ||
-      (s.minutes != null && s.minutes > 0)
-  );
+  const activeSets = log.sets.filter((s) => setHasData(s));
   if (activeSets.length === 0) return 'No sets logged';
 
   if (log.trackingMode === 'timed_sec') {
@@ -142,11 +189,11 @@ export function formatSetSummary(
   }
   return activeSets
     .map((s) => {
-      const r = s.reps ?? 0;
+      const repLabel = s.tillFailure ? 'Till failure' : `${s.reps ?? 0}`;
       if (s.weight != null && s.weight > 0) {
-        return `${s.weight}${unit} × ${r}`;
+        return `${s.weight}${unit} × ${repLabel}`;
       }
-      return `${r} reps`;
+      return s.tillFailure ? 'Till failure' : `${repLabel} reps`;
     })
     .join(', ');
 }
@@ -170,8 +217,7 @@ export function computeSessionStats(
 
   for (const ex of dayPlan.exercises) {
     const log = session?.exercises[ex.id];
-    const exCompleted =
-      log?.sets.filter((s) => s.completed).length ?? 0;
+    const exCompleted = log?.sets.filter((s) => s.completed).length ?? 0;
     const exTarget = Math.max(ex.targetSets, log?.sets.length ?? ex.targetSets);
 
     if (!ex.optional || exCompleted > 0) {
@@ -234,13 +280,7 @@ export function computeExerciseHistory(
     const log = session.exercises[exerciseId];
     if (!log) continue;
 
-    const validSets = log.sets.filter(
-      (s) =>
-        s.completed ||
-        (s.reps != null && s.reps > 0) ||
-        (s.seconds != null && s.seconds > 0) ||
-        (s.minutes != null && s.minutes > 0)
-    );
+    const validSets = log.sets.filter((s) => setHasData(s));
     if (validSets.length === 0) continue;
 
     let maxWeight = 0;

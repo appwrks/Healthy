@@ -40,6 +40,7 @@ export interface SetLog {
   id: string;
   weight?: number | null;
   reps?: number | null;
+  tillFailure?: boolean;
   seconds?: number | null;
   minutes?: number | null;
   completed: boolean;
@@ -76,4 +77,6 @@ export interface PersistedState {
   plan: DayPlan[];
   sessions: Record<string, WorkoutSession>; // key: `${date}::${dayId}`
   settings: AppSettings;
+  rotationQueue: DayId[];
+  lastRotatedSessionKey?: string;
 }

@@ -26,9 +26,11 @@ import { playTimerChime } from './utils/sound';
 import { loadPersistedState, savePersistedState } from './utils/storage';
 import {
   createInitialExerciseLog,
-  getDayIdFromDate,
+  DEFAULT_ROTATION_ORDER,
   getTodayDateStr,
   makeSessionKey,
+  moveWorkoutToBack,
+  moveWorkoutToFront,
 } from './utils/workoutHelpers';
 
 type AppView = 'tracker' | 'history' | 'plan';
@@ -39,8 +41,8 @@ export function App() {
   const [selectedDate, setSelectedDate] = useState<string>(() =>
     getTodayDateStr()
   );
-  const [selectedDayId, setSelectedDayId] = useState<DayId>(() =>
-    getDayIdFromDate(getTodayDateStr())
+  const [selectedDayId, setSelectedDayId] = useState<DayId>(
+    () => state.rotationQueue[0] ?? 'monday'
   );
   const [historyExerciseId, setHistoryExerciseId] = useState<string | null>(
     null
@@ -96,12 +98,35 @@ export function App() {
     setTimerVisible(true);
   };
 
+  const handleMoveWorkoutToToday = (dayId: DayId) => {
+    setSelectedDayId(dayId);
+    setState((prev) => ({
+      ...prev,
+      rotationQueue: moveWorkoutToFront(prev.rotationQueue, dayId),
+    }));
+  };
+
+  const handleCompleteAndAdvance = (dayId: DayId) => {
+    const key = makeSessionKey(selectedDate, dayId);
+    setState((prev) => {
+      const nextQueue = moveWorkoutToBack(prev.rotationQueue, dayId);
+      setSelectedDayId(nextQueue[0] ?? 'monday');
+      return {
+        ...prev,
+        rotationQueue: nextQueue,
+        lastRotatedSessionKey: key,
+      };
+    });
+  };
+
   const upsertSession = (
     date: string,
     dayId: DayId,
+    promoteToFrontOnToday: boolean,
     updater: (existing: WorkoutSession) => WorkoutSession
   ) => {
     const key = makeSessionKey(date, dayId);
+    const todayStr = getTodayDateStr();
     const dayPlan =
       state.plan.find((d) => d.id === dayId) ?? state.plan[0];
 
@@ -117,8 +142,16 @@ export function App() {
         updatedAt: new Date().toISOString(),
       };
       const updated = updater(existing);
+      const shouldPromote =
+        promoteToFrontOnToday &&
+        date === todayStr &&
+        prev.rotationQueue[0] !== dayId;
+
       return {
         ...prev,
+        rotationQueue: shouldPromote
+          ? moveWorkoutToFront(prev.rotationQueue, dayId)
+          : prev.rotationQueue,
         sessions: {
           ...prev.sessions,
           [key]: {
@@ -135,23 +168,37 @@ export function App() {
     sets: SetLog[],
     triggerRest = false
   ) => {
-    upsertSession(selectedDate, selectedDayId, (session) => {
-      const prevEx =
-        session.exercises[template.id] ?? createInitialExerciseLog(template);
-      return {
-        ...session,
-        unit: state.settings.unit,
-        exercises: {
-          ...session.exercises,
-          [template.id]: {
-            ...prevEx,
-            exerciseName: template.name,
-            trackingMode: template.trackingMode,
-            sets,
+    const hasLoggedValue = sets.some(
+      (s) =>
+        s.completed ||
+        s.tillFailure ||
+        (s.reps != null && s.reps > 0) ||
+        (s.seconds != null && s.seconds > 0) ||
+        (s.minutes != null && s.minutes > 0)
+    );
+
+    upsertSession(
+      selectedDate,
+      selectedDayId,
+      hasLoggedValue,
+      (session) => {
+        const prevEx =
+          session.exercises[template.id] ?? createInitialExerciseLog(template);
+        return {
+          ...session,
+          unit: state.settings.unit,
+          exercises: {
+            ...session.exercises,
+            [template.id]: {
+              ...prevEx,
+              exerciseName: template.name,
+              trackingMode: template.trackingMode,
+              sets,
+            },
           },
-        },
-      };
-    });
+        };
+      }
+    );
 
     if (triggerRest && state.settings.restSeconds > 0) {
       startTimer(state.settings.restSeconds, 'Rest Timer');
@@ -162,7 +209,7 @@ export function App() {
     template: ExerciseTemplate,
     note: string
   ) => {
-    upsertSession(selectedDate, selectedDayId, (session) => {
+    upsertSession(selectedDate, selectedDayId, false, (session) => {
       const prevEx =
         session.exercises[template.id] ?? createInitialExerciseLog(template);
       return {
@@ -181,16 +228,16 @@ export function App() {
   };
 
   const handleUpdateSessionNote = (sessionNote: string) => {
-    upsertSession(selectedDate, selectedDayId, (session) => ({
+    upsertSession(selectedDate, selectedDayId, false, (session) => ({
       ...session,
       sessionNote,
     }));
   };
 
-  const handleSelectDate = (date: string, syncDay = true) => {
+  const handleSelectDate = (date: string) => {
     setSelectedDate(date);
-    if (syncDay) {
-      setSelectedDayId(getDayIdFromDate(date));
+    if (date === getTodayDateStr()) {
+      setSelectedDayId(state.rotationQueue[0] ?? 'monday');
     }
   };
 
@@ -221,6 +268,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       plan: structuredClone(DEFAULT_PLAN),
+      rotationQueue: [...DEFAULT_ROTATION_ORDER],
     }));
   };
 
@@ -237,11 +285,23 @@ export function App() {
       plan: imported.plan,
       sessions: imported.sessions,
       settings: { ...state.settings, ...imported.settings },
+      rotationQueue:
+        Array.isArray(imported.rotationQueue) &&
+        imported.rotationQueue.length === 7
+          ? imported.rotationQueue
+          : [...DEFAULT_ROTATION_ORDER],
+      lastRotatedSessionKey: imported.lastRotatedSessionKey,
     });
   };
 
   const handleClearHistory = () => {
-    setState((prev) => ({ ...prev, sessions: {} }));
+    setState((prev) => ({
+      ...prev,
+      sessions: {},
+      rotationQueue: [...DEFAULT_ROTATION_ORDER],
+      lastRotatedSessionKey: undefined,
+    }));
+    setSelectedDayId('monday');
   };
 
   return (
@@ -333,11 +393,14 @@ export function App() {
         {view === 'tracker' && (
           <DayTracker
             plan={state.plan}
+            rotationQueue={state.rotationQueue}
             selectedDayId={selectedDayId}
             selectedDate={selectedDate}
             sessions={state.sessions}
             unit={state.settings.unit}
             onSelectDay={setSelectedDayId}
+            onMoveWorkoutToToday={handleMoveWorkoutToToday}
+            onCompleteAndAdvance={handleCompleteAndAdvance}
             onSelectDate={handleSelectDate}
             onUpdateExerciseSets={handleUpdateExerciseSets}
             onUpdateExerciseNote={handleUpdateExerciseNote}

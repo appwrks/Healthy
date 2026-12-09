@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import {
+  ArrowRight,
   Calendar,
   ChevronLeft,
   ChevronRight,
@@ -21,7 +22,6 @@ import {
   createInitialExerciseLog,
   findPreviousExerciseLog,
   formatReadableDate,
-  getDayIdFromDate,
   getTodayDateStr,
   makeSessionKey,
   shiftDateStr,
@@ -30,12 +30,15 @@ import { ExerciseCard } from './ExerciseCard';
 
 interface DayTrackerProps {
   plan: DayPlan[];
+  rotationQueue: DayId[];
   selectedDayId: DayId;
   selectedDate: string;
   sessions: Record<string, WorkoutSession>;
   unit: UnitPreference;
   onSelectDay: (dayId: DayId) => void;
-  onSelectDate: (date: string, syncDay?: boolean) => void;
+  onMoveWorkoutToToday: (dayId: DayId) => void;
+  onCompleteAndAdvance: (dayId: DayId) => void;
+  onSelectDate: (date: string) => void;
   onUpdateExerciseSets: (
     template: ExerciseTemplate,
     sets: SetLog[],
@@ -49,11 +52,14 @@ interface DayTrackerProps {
 
 export function DayTracker({
   plan,
+  rotationQueue,
   selectedDayId,
   selectedDate,
   sessions,
   unit,
   onSelectDay,
+  onMoveWorkoutToToday,
+  onCompleteAndAdvance,
   onSelectDate,
   onUpdateExerciseSets,
   onUpdateExerciseNote,
@@ -64,28 +70,35 @@ export function DayTracker({
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
   const todayStr = getTodayDateStr();
-  const dateWeekday = getDayIdFromDate(selectedDate);
+  const orderedPlans = rotationQueue
+    .map((id) => plan.find((p) => p.id === id))
+    .filter((p): p is DayPlan => Boolean(p));
+
+  const upNextWorkout = orderedPlans[0] ?? plan[0];
   const activeDayPlan =
-    plan.find((d) => d.id === selectedDayId) ?? plan[0];
+    plan.find((d) => d.id === selectedDayId) ?? upNextWorkout;
 
   const sessionKey = makeSessionKey(selectedDate, activeDayPlan.id);
   const currentSession = sessions[sessionKey];
   const stats = computeSessionStats(activeDayPlan, currentSession);
+
+  const isViewingToday = selectedDate === todayStr;
+  const isUpNext = activeDayPlan.id === upNextWorkout.id;
 
   const handleTabKeyDown = (
     e: React.KeyboardEvent<HTMLButtonElement>,
     idx: number
   ) => {
     let nextIdx: number | null = null;
-    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % plan.length;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % orderedPlans.length;
     else if (e.key === 'ArrowLeft')
-      nextIdx = (idx - 1 + plan.length) % plan.length;
+      nextIdx = (idx - 1 + orderedPlans.length) % orderedPlans.length;
     else if (e.key === 'Home') nextIdx = 0;
-    else if (e.key === 'End') nextIdx = plan.length - 1;
+    else if (e.key === 'End') nextIdx = orderedPlans.length - 1;
 
     if (nextIdx !== null) {
       e.preventDefault();
-      const targetDay = plan[nextIdx];
+      const targetDay = orderedPlans[nextIdx];
       onSelectDay(targetDay.id);
       const btn = tabRefs.current[targetDay.id];
       btn?.focus();
@@ -107,21 +120,21 @@ export function DayTracker({
 
   return (
     <div className="tracker">
-      {/* Date Navigation Bar */}
-      <section className="date-bar" aria-label="Workout date">
+      {/* Date + Today's Workout Picker Bar */}
+      <section className="date-bar" aria-label="Session date and workout selection">
         <div className="date-bar__nav">
           <button
             type="button"
             className="btn-icon"
-            onClick={() => onSelectDate(shiftDateStr(selectedDate, -1), true)}
-            aria-label="Previous day"
+            onClick={() => onSelectDate(shiftDateStr(selectedDate, -1))}
+            aria-label="Previous calendar date"
           >
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
 
           <div className="date-bar__input-wrap">
             <label htmlFor="workout-date" className="visually-hidden">
-              Workout date
+              Session date
             </label>
             <Calendar size={16} aria-hidden="true" className="date-bar__icon" />
             <input
@@ -129,7 +142,7 @@ export function DayTracker({
               type="date"
               value={selectedDate}
               onChange={(e) => {
-                if (e.target.value) onSelectDate(e.target.value, true);
+                if (e.target.value) onSelectDate(e.target.value);
               }}
               className="date-input"
             />
@@ -138,38 +151,61 @@ export function DayTracker({
           <button
             type="button"
             className="btn-icon"
-            onClick={() => onSelectDate(shiftDateStr(selectedDate, 1), true)}
-            aria-label="Next day"
+            onClick={() => onSelectDate(shiftDateStr(selectedDate, 1))}
+            aria-label="Next calendar date"
           >
             <ChevronRight size={18} aria-hidden="true" />
           </button>
-        </div>
 
-        <div className="date-bar__meta">
-          <span className="date-bar__readable">
-            {formatReadableDate(selectedDate)}
-          </span>
           {selectedDate !== todayStr && (
             <button
               type="button"
               className="btn-chip btn-accent-chip"
-              onClick={() => onSelectDate(todayStr, true)}
+              onClick={() => onSelectDate(todayStr)}
             >
-              Jump to Today
+              Today
             </button>
           )}
         </div>
+
+        <div className="workout-override-picker">
+          <label
+            htmlFor="today-workout-select"
+            className="workout-override-picker__label"
+          >
+            {isViewingToday ? "Today's workout:" : `${formatReadableDate(selectedDate)}:`}
+          </label>
+          <select
+            id="today-workout-select"
+            className="select-input select-input--compact"
+            value={activeDayPlan.id}
+            onChange={(e) => {
+              const chosen = e.target.value as DayId;
+              if (isViewingToday) {
+                onMoveWorkoutToToday(chosen);
+              } else {
+                onSelectDay(chosen);
+              }
+            }}
+          >
+            {orderedPlans.map((w, i) => (
+              <option key={w.id} value={w.id}>
+                {i === 0 ? `Up Next: ${w.title}` : `#${i + 1}: ${w.title}`}
+              </option>
+            ))}
+          </select>
+        </div>
       </section>
 
-      {/* Mon-Sun Day Tabs */}
+      {/* Queue-ordered Workout Tabs */}
       <div
         className="day-tablist"
         role="tablist"
-        aria-label="Weekly training split"
+        aria-label="Workout rotation queue"
       >
-        {plan.map((day, idx) => {
+        {orderedPlans.map((day, idx) => {
           const isSelected = day.id === activeDayPlan.id;
-          const isDateDay = day.id === dateWeekday;
+          const isFirstInQueue = idx === 0;
           const daySession = sessions[makeSessionKey(selectedDate, day.id)];
           const dayStats = computeSessionStats(day, daySession);
           const hasActivity = dayStats.completedSets > 0;
@@ -196,14 +232,13 @@ export function DayTracker({
               onKeyDown={(e) => handleTabKeyDown(e, idx)}
             >
               <span className="day-tab__short">
-                {day.shortLabel}
-                {isDateDay && (
-                  <span
-                    className="day-tab__today-dot"
-                    title="Matches selected date"
-                    aria-label="(selected date weekday)"
-                  />
-                )}
+                <span
+                  className={`queue-badge ${
+                    isFirstInQueue ? 'is-up-next' : ''
+                  }`}
+                >
+                  {isFirstInQueue ? 'Up Next' : `#${idx + 1}`}
+                </span>
               </span>
               <span className="day-tab__focus">{day.title}</span>
               {hasActivity && (
@@ -216,19 +251,20 @@ export function DayTracker({
         })}
       </div>
 
-      {/* Mismatch helper banner */}
-      {dateWeekday !== activeDayPlan.id && (
+      {/* Override helper banner when previewing a different workout on today's date */}
+      {isViewingToday && !isUpNext && (
         <div className="mismatch-banner" role="status">
           <span>
-            Logging <strong>{activeDayPlan.label}&apos;s</strong> routine on{' '}
-            <strong>{formatReadableDate(selectedDate)}</strong>.
+            <strong>{upNextWorkout.title}</strong> is currently Up Next. Want to
+            do <strong>{activeDayPlan.title}</strong> today and keep the rest of
+            your queue order?
           </span>
           <button
             type="button"
-            className="btn-chip"
-            onClick={() => onSelectDay(dateWeekday)}
+            className="btn-chip btn-accent-chip"
+            onClick={() => onMoveWorkoutToToday(activeDayPlan.id)}
           >
-            Switch to {plan.find((d) => d.id === dateWeekday)?.label}
+            Move {activeDayPlan.title} to Today
           </button>
         </div>
       )}
@@ -244,7 +280,9 @@ export function DayTracker({
           <div className="summary-card__top">
             <div>
               <p className="summary-card__kicker">
-                {activeDayPlan.label} · {activeDayPlan.subtitle}
+                {formatReadableDate(selectedDate)} ·{' '}
+                {isUpNext ? 'Up Next in Rotation' : 'Custom Selection'} ·{' '}
+                {activeDayPlan.subtitle}
               </p>
               <h2 className="summary-card__title">{activeDayPlan.title}</h2>
             </div>
@@ -283,18 +321,31 @@ export function DayTracker({
             <span className="progress-pct">{stats.pct}%</span>
           </div>
 
-          <div className="session-note-wrap">
-            <label htmlFor="session-note" className="visually-hidden">
-              Daily session note
-            </label>
-            <input
-              id="session-note"
-              type="text"
-              className="text-input text-input--subtle"
-              placeholder="Session notes (energy, sleep, warm-up, soreness)..."
-              value={currentSession?.sessionNote ?? ''}
-              onChange={(e) => onUpdateSessionNote(e.target.value)}
-            />
+          <div className="summary-card__bottom">
+            <div className="session-note-wrap">
+              <label htmlFor="session-note" className="visually-hidden">
+                Daily session note
+              </label>
+              <input
+                id="session-note"
+                type="text"
+                className="text-input text-input--subtle"
+                placeholder="Session notes (energy, sleep, warm-up, soreness)..."
+                value={currentSession?.sessionNote ?? ''}
+                onChange={(e) => onUpdateSessionNote(e.target.value)}
+              />
+            </div>
+
+            {isViewingToday && isUpNext && stats.completedSets > 0 && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => onCompleteAndAdvance(activeDayPlan.id)}
+              >
+                <span>Done — Queue Next</span>
+                <ArrowRight size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         </section>
 

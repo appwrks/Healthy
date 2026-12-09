@@ -79,7 +79,7 @@ export function PlanEditor({
         <div className="panel-card__head">
           <div>
             <h2 id="plan-editor-heading" className="panel-card__title">
-              Customize Weekly Program
+              Customize Rotation Program
             </h2>
             <p className="panel-card__subtitle">
               Edit exercises, set counts, target rep ranges, or coaching cues.
@@ -123,7 +123,7 @@ export function PlanEditor({
 
         <div className="field-group">
           <label htmlFor="editor-day-select" className="field-label">
-            Select Day to Edit
+            Select Workout to Edit
           </label>
           <select
             id="editor-day-select"
@@ -131,9 +131,9 @@ export function PlanEditor({
             value={day.id}
             onChange={(e) => setSelectedDayId(e.target.value as DayId)}
           >
-            {plan.map((d) => (
+            {plan.map((d, idx) => (
               <option key={d.id} value={d.id}>
-                {d.label}: {d.title} ({d.exercises.length} exercises)
+                Workout #{idx + 1}: {d.title} ({d.exercises.length} exercises)
               </option>
             ))}
           </select>
@@ -142,7 +142,7 @@ export function PlanEditor({
         <div className="editor-day-meta">
           <div className="field-group">
             <label htmlFor="day-title-input" className="field-label">
-              Day Title
+              Workout Title
             </label>
             <input
               id="day-title-input"
@@ -322,7 +322,7 @@ export function PlanEditor({
           onClick={addExercise}
         >
           <Plus size={16} aria-hidden="true" />
-          <span>Add Exercise to {day.label}</span>
+          <span>Add Exercise to {day.title}</span>
         </button>
       </section>
     </div>
