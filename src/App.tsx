@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
+  ArrowLeft,
   Dumbbell,
   History,
   ListChecks,
@@ -10,9 +11,15 @@ import {
 import { DayTracker } from './components/DayTracker';
 import { HistoryView } from './components/HistoryView';
 import { PlanEditor } from './components/PlanEditor';
+import { ProgramSelector } from './components/ProgramSelector';
 import { RestTimerBar } from './components/RestTimerBar';
 import { SettingsDialog } from './components/SettingsDialog';
 import { DEFAULT_PLAN } from './data/defaultPlan';
+import { FertilityExerciseApp } from './fertility/FertilityExerciseApp';
+import {
+  getFertilityDayPlan,
+  loadFertilityState,
+} from './fertility/fertilityStorage';
 import {
   AppSettings,
   DayId,
@@ -33,9 +40,11 @@ import {
   moveWorkoutToFront,
 } from './utils/workoutHelpers';
 
+type ActiveProgram = 'home' | 'fertility' | 'weight';
 type AppView = 'tracker' | 'history' | 'plan';
 
 export function App() {
+  const [activeProgram, setActiveProgram] = useState<ActiveProgram>('home');
   const [state, setState] = useState<PersistedState>(() => loadPersistedState());
   const [view, setView] = useState<AppView>('tracker');
   const [selectedDate, setSelectedDate] = useState<string>(() =>
@@ -49,19 +58,19 @@ export function App() {
   );
   const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // Rest / Hold Timer State
+  // Rest / Hold Timer State (for Weight Training)
   const [timerVisible, setTimerVisible] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
   const [timerRemaining, setTimerRemaining] = useState(90);
   const [timerTotal, setTimerTotal] = useState(90);
   const [timerLabel, setTimerLabel] = useState('Rest Timer');
 
-  // Persist to localStorage
+  // Persist Weight Training state to localStorage
   useEffect(() => {
     savePersistedState(state);
   }, [state]);
 
-  // Apply theme
+  // Apply theme globally
   useEffect(() => {
     const root = document.documentElement;
     if (state.settings.theme === 'system') {
@@ -304,161 +313,211 @@ export function App() {
     setSelectedDayId('monday');
   };
 
-  return (
-    <div className={`app-shell ${timerVisible ? 'has-timer-bar' : ''}`}>
-      <a href="#main-heading" className="skip-link visually-hidden">
-        Skip to main content
-      </a>
+  const renderContent = () => {
+    if (activeProgram === 'home') {
+      const weightUpNext =
+        state.plan.find((d) => d.id === state.rotationQueue[0]) ??
+        state.plan[0];
+      const fertilitySnapshot = loadFertilityState();
+      const fertilityUpNext = getFertilityDayPlan(
+        fertilitySnapshot.rotationQueue[0] ?? 'day1'
+      );
 
-      <header className="app-header">
-        <div className="app-header__inner">
-          <div className="brand">
-            <span className="brand__logo" aria-hidden="true">
-              <Dumbbell size={20} />
-            </span>
-            <div>
-              <span className="brand__name">Healthy</span>
-              <span className="brand__tag">Strength &amp; Mobility</span>
+      return (
+        <ProgramSelector
+          weightUpNextTitle={weightUpNext.title}
+          fertilityUpNextTitle={`${fertilityUpNext.label}: ${fertilityUpNext.title}`}
+          fertilityLocation={fertilitySnapshot.location}
+          onSelectProgram={(program) => setActiveProgram(program)}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      );
+    }
+
+    if (activeProgram === 'fertility') {
+      return (
+        <FertilityExerciseApp
+          unit={state.settings.unit}
+          restSeconds={state.settings.restSeconds}
+          soundEnabled={state.settings.soundEnabled}
+          onBackToPrograms={() => setActiveProgram('home')}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      );
+    }
+
+    // Weight Training (unchanged)
+    return (
+      <div className={`app-shell ${timerVisible ? 'has-timer-bar' : ''}`}>
+        <a href="#main-heading" className="skip-link visually-hidden">
+          Skip to main content
+        </a>
+
+        <header className="app-header">
+          <div className="app-header__inner">
+            <div className="brand">
+              <button
+                type="button"
+                className="btn-ghost-sm back-program-btn"
+                onClick={() => setActiveProgram('home')}
+                aria-label="Back to program selector"
+              >
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>Programs</span>
+              </button>
+
+              <span className="brand__logo" aria-hidden="true">
+                <Dumbbell size={20} />
+              </span>
+              <div>
+                <span className="brand__name">Weight Training</span>
+                <span className="brand__tag">Strength &amp; Mobility</span>
+              </div>
+            </div>
+
+            <nav className="primary-nav" aria-label="Primary">
+              <button
+                type="button"
+                className="nav-btn"
+                aria-current={view === 'tracker' ? 'page' : undefined}
+                onClick={() => setView('tracker')}
+              >
+                <ListChecks size={17} aria-hidden="true" />
+                <span>Workout</span>
+              </button>
+              <button
+                type="button"
+                className="nav-btn"
+                aria-current={view === 'history' ? 'page' : undefined}
+                onClick={() => setView('history')}
+              >
+                <History size={17} aria-hidden="true" />
+                <span>Progress</span>
+              </button>
+              <button
+                type="button"
+                className="nav-btn"
+                aria-current={view === 'plan' ? 'page' : undefined}
+                onClick={() => setView('plan')}
+              >
+                <SlidersHorizontal size={17} aria-hidden="true" />
+                <span>Plan</span>
+              </button>
+            </nav>
+
+            <div className="header-actions">
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => {
+                  if (timerVisible) {
+                    setTimerVisible(false);
+                    setTimerRunning(false);
+                  } else {
+                    startTimer(state.settings.restSeconds || 90, 'Rest Timer');
+                  }
+                }}
+                aria-label={timerVisible ? 'Hide rest timer' : 'Open rest timer'}
+                aria-pressed={timerVisible}
+              >
+                <Timer size={18} aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => setSettingsOpen(true)}
+                aria-label="Open settings and backup"
+              >
+                <Settings size={18} aria-hidden="true" />
+              </button>
             </div>
           </div>
+        </header>
 
-          <nav className="primary-nav" aria-label="Primary">
-            <button
-              type="button"
-              className="nav-btn"
-              aria-current={view === 'tracker' ? 'page' : undefined}
-              onClick={() => setView('tracker')}
-            >
-              <ListChecks size={17} aria-hidden="true" />
-              <span>Workout</span>
-            </button>
-            <button
-              type="button"
-              className="nav-btn"
-              aria-current={view === 'history' ? 'page' : undefined}
-              onClick={() => setView('history')}
-            >
-              <History size={17} aria-hidden="true" />
-              <span>Progress</span>
-            </button>
-            <button
-              type="button"
-              className="nav-btn"
-              aria-current={view === 'plan' ? 'page' : undefined}
-              onClick={() => setView('plan')}
-            >
-              <SlidersHorizontal size={17} aria-hidden="true" />
-              <span>Plan</span>
-            </button>
-          </nav>
+        <main className="app-main">
+          <h1 id="main-heading" tabIndex={-1} className="visually-hidden">
+            {view === 'tracker'
+              ? 'Daily Workout Tracker'
+              : view === 'history'
+                ? 'Workout Progress and History'
+                : 'Customize Weekly Workout Plan'}
+          </h1>
 
-          <div className="header-actions">
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={() => {
-                if (timerVisible) {
-                  setTimerVisible(false);
-                  setTimerRunning(false);
-                } else {
-                  startTimer(state.settings.restSeconds || 90, 'Rest Timer');
-                }
-              }}
-              aria-label={timerVisible ? 'Hide rest timer' : 'Open rest timer'}
-              aria-pressed={timerVisible}
-            >
-              <Timer size={18} aria-hidden="true" />
-            </button>
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={() => setSettingsOpen(true)}
-              aria-label="Open settings and backup"
-            >
-              <Settings size={18} aria-hidden="true" />
-            </button>
-          </div>
-        </div>
-      </header>
+          {view === 'tracker' && (
+            <DayTracker
+              plan={state.plan}
+              rotationQueue={state.rotationQueue}
+              selectedDayId={selectedDayId}
+              selectedDate={selectedDate}
+              sessions={state.sessions}
+              unit={state.settings.unit}
+              onSelectDay={setSelectedDayId}
+              onMoveWorkoutToToday={handleMoveWorkoutToToday}
+              onCompleteAndAdvance={handleCompleteAndAdvance}
+              onSelectDate={handleSelectDate}
+              onUpdateExerciseSets={handleUpdateExerciseSets}
+              onUpdateExerciseNote={handleUpdateExerciseNote}
+              onUpdateSessionNote={handleUpdateSessionNote}
+              onStartTimer={startTimer}
+              onOpenHistory={handleOpenExerciseHistory}
+            />
+          )}
 
-      <main className="app-main">
-        <h1 id="main-heading" tabIndex={-1} className="visually-hidden">
-          {view === 'tracker'
-            ? 'Daily Workout Tracker'
-            : view === 'history'
-              ? 'Workout Progress and History'
-              : 'Customize Weekly Workout Plan'}
-        </h1>
+          {view === 'history' && (
+            <HistoryView
+              plan={state.plan}
+              sessions={state.sessions}
+              unit={state.settings.unit}
+              initialExerciseId={historyExerciseId}
+              onJumpToSession={handleJumpToSession}
+              onDeleteSession={handleDeleteSession}
+            />
+          )}
 
-        {view === 'tracker' && (
-          <DayTracker
-            plan={state.plan}
-            rotationQueue={state.rotationQueue}
-            selectedDayId={selectedDayId}
-            selectedDate={selectedDate}
-            sessions={state.sessions}
-            unit={state.settings.unit}
-            onSelectDay={setSelectedDayId}
-            onMoveWorkoutToToday={handleMoveWorkoutToToday}
-            onCompleteAndAdvance={handleCompleteAndAdvance}
-            onSelectDate={handleSelectDate}
-            onUpdateExerciseSets={handleUpdateExerciseSets}
-            onUpdateExerciseNote={handleUpdateExerciseNote}
-            onUpdateSessionNote={handleUpdateSessionNote}
-            onStartTimer={startTimer}
-            onOpenHistory={handleOpenExerciseHistory}
-          />
-        )}
+          {view === 'plan' && (
+            <PlanEditor
+              plan={state.plan}
+              onUpdatePlan={handleUpdatePlan}
+              onResetPlan={handleResetPlan}
+            />
+          )}
+        </main>
 
-        {view === 'history' && (
-          <HistoryView
-            plan={state.plan}
-            sessions={state.sessions}
-            unit={state.settings.unit}
-            initialExerciseId={historyExerciseId}
-            onJumpToSession={handleJumpToSession}
-            onDeleteSession={handleDeleteSession}
-          />
-        )}
-
-        {view === 'plan' && (
-          <PlanEditor
-            plan={state.plan}
-            onUpdatePlan={handleUpdatePlan}
-            onResetPlan={handleResetPlan}
-          />
-        )}
-      </main>
-
-      <RestTimerBar
-        remaining={timerRemaining}
-        total={timerTotal}
-        running={timerRunning}
-        visible={timerVisible}
-        label={timerLabel}
-        onToggleRun={() => {
-          if (timerRemaining === 0) {
-            setTimerRemaining(timerTotal);
+        <RestTimerBar
+          remaining={timerRemaining}
+          total={timerTotal}
+          running={timerRunning}
+          visible={timerVisible}
+          label={timerLabel}
+          onToggleRun={() => {
+            if (timerRemaining === 0) {
+              setTimerRemaining(timerTotal);
+              setTimerRunning(true);
+            } else {
+              setTimerRunning((r) => !r);
+            }
+          }}
+          onAddSeconds={(delta) => {
+            setTimerRemaining((r) => r + delta);
+            setTimerTotal((t) => Math.max(t, timerRemaining + delta));
+          }}
+          onReset={(sec) => {
+            setTimerTotal(sec);
+            setTimerRemaining(sec);
             setTimerRunning(true);
-          } else {
-            setTimerRunning((r) => !r);
-          }
-        }}
-        onAddSeconds={(delta) => {
-          setTimerRemaining((r) => r + delta);
-          setTimerTotal((t) => Math.max(t, timerRemaining + delta));
-        }}
-        onReset={(sec) => {
-          setTimerTotal(sec);
-          setTimerRemaining(sec);
-          setTimerRunning(true);
-        }}
-        onClose={() => {
-          setTimerVisible(false);
-          setTimerRunning(false);
-        }}
-      />
+          }}
+          onClose={() => {
+            setTimerVisible(false);
+            setTimerRunning(false);
+          }}
+        />
+      </div>
+    );
+  };
 
+  return (
+    <>
+      {renderContent()}
       <SettingsDialog
         open={settingsOpen}
         state={state}
@@ -467,7 +526,7 @@ export function App() {
         onImportState={handleImportState}
         onClearHistory={handleClearHistory}
       />
-    </div>
+    </>
   );
 }
 
