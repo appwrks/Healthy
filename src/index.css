@@ -765,9 +765,55 @@ textarea {
   color: var(--success);
 }
 
+.exercise-card__title-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
 .exercise-card__title {
   font-size: 1.05rem;
   font-weight: 700;
+}
+
+.video-icon-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--target-size);
+  min-block-size: var(--target-size);
+  margin: -6px 0;
+  border-radius: var(--radius-sm);
+  color: var(--accent);
+  text-decoration: none;
+  flex: none;
+}
+
+.video-icon-link:hover {
+  background: var(--accent-soft);
+}
+
+.timer-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  min-block-size: var(--target-size);
+  padding: 0.35rem 0.75rem;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.86rem;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.timer-toggle-btn.is-running {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
 }
 
 .exercise-card__cue {
@@ -1627,7 +1673,18 @@ textarea {
 }
 
 .program-card--fertility {
-  border-top: 4px solid #65a30d;
+  border-top: 4px solid #be185d;
+  background: linear-gradient(180deg, #fff5f7 0%, var(--surface) 48%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .program-card--fertility {
+    background: linear-gradient(180deg, #2d1420 0%, var(--surface) 48%);
+  }
+}
+
+:root[data-theme='dark'] .program-card--fertility {
+  background: linear-gradient(180deg, #2d1420 0%, var(--surface) 48%);
 }
 
 .program-card--weight {
@@ -1650,8 +1707,8 @@ textarea {
 }
 
 .program-card__icon--fertility {
-  background: #ecfccb;
-  color: #3f6212;
+  background: #fce7f3;
+  color: #be185d;
 }
 
 .program-card__icon--weight {
@@ -1661,14 +1718,14 @@ textarea {
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) .program-card__icon--fertility {
-    background: #365314;
-    color: #d9f99d;
+    background: #501831;
+    color: #fda4af;
   }
 }
 
 :root[data-theme='dark'] .program-card__icon--fertility {
-  background: #365314;
-  color: #d9f99d;
+  background: #501831;
+  color: #fda4af;
 }
 
 .program-card__title {
@@ -1697,14 +1754,81 @@ textarea {
   width: 100%;
 }
 
-/* Fertility Section */
+.program-card__cta--fertility {
+  background: #be185d;
+  color: #ffffff;
+}
+
+.program-card__cta--fertility:hover {
+  background: #9d174d;
+}
+
+/* Fertility Section — Warm Subtle Pink & Cherry Theme */
+.fertility-theme {
+  --bg: #fff7f9;
+  --surface: #ffffff;
+  --surface-subtle: #fff0f4;
+  --surface-elevated: #ffe4ec;
+  --border: #f0adc0;
+  --border-subtle: #fbd4e0;
+  --text: #3b1220;
+  --text-muted: #7a3e52;
+  --accent: #be185d;
+  --accent-hover: #9d174d;
+  --accent-soft: #fce7f3;
+  --accent-ink: #ffffff;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --focus-ring: #be185d;
+  background-color: var(--bg);
+  color: var(--text);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) .fertility-theme {
+    --bg: #1a0d13;
+    --surface: #26131c;
+    --surface-subtle: #311824;
+    --surface-elevated: #3d1f2e;
+    --border: #833b5b;
+    --border-subtle: #50263a;
+    --text: #fff1f5;
+    --text-muted: #f5c2d1;
+    --accent: #fb7185;
+    --accent-hover: #fda4af;
+    --accent-soft: #501831;
+    --accent-ink: #2a0817;
+    --success: #4ade80;
+    --success-soft: #14532d;
+    --focus-ring: #fda4af;
+  }
+}
+
+:root[data-theme='dark'] .fertility-theme {
+  --bg: #1a0d13;
+  --surface: #26131c;
+  --surface-subtle: #311824;
+  --surface-elevated: #3d1f2e;
+  --border: #833b5b;
+  --border-subtle: #50263a;
+  --text: #fff1f5;
+  --text-muted: #f5c2d1;
+  --accent: #fb7185;
+  --accent-hover: #fda4af;
+  --accent-soft: #501831;
+  --accent-ink: #2a0817;
+  --success: #4ade80;
+  --success-soft: #14532d;
+  --focus-ring: #fda4af;
+}
+
 .back-program-btn {
   border: 1px solid var(--border-subtle);
   padding-inline: 0.6rem;
 }
 
 .brand__logo--fertility {
-  background: #4d7c0f;
+  background: #be185d;
   color: #ffffff;
 }
 

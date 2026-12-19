@@ -84,7 +84,7 @@ export function ProgramSelector({
 
             <button
               type="button"
-              className="btn-primary program-card__cta"
+              className="btn-primary program-card__cta program-card__cta--fertility"
               onClick={() => onSelectProgram('fertility')}
             >
               <span>Open Fertility Exercise</span>

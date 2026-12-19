@@ -22,6 +22,7 @@ export const MORNING_BREATHING_EXERCISES: BreathingExercise[] = [
     subtitle: 'Done every morning irrespective of workout day',
     target: '5–7 rounds or 3–5 minutes',
     suggestedSeconds: 240,
+    videoUrl: 'https://www.youtube.com/shorts/VtHw7rq7-Y8',
     steps: [
       'Sit in a comfortable position with your spine straight.',
       'Close your eyes and take a few deep breaths.',
@@ -39,6 +40,7 @@ export const MORNING_BREATHING_EXERCISES: BreathingExercise[] = [
     subtitle: 'Done every morning irrespective of workout day',
     target: '5–10 rounds slowly and steadily',
     suggestedSeconds: 300,
+    videoUrl: 'https://www.youtube.com/shorts/VtHw7rq7-Y8',
     steps: [
       'Sit comfortably with back straight.',
       'Place your left hand on the knee in chin mudra.',
@@ -118,6 +120,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga Poses',
         targetSets: 1,
         targetRange: '2 mins',
+        videoUrl: 'https://www.youtube.com/shorts/fUGoCRCn_6A',
         trackingMode: 'duration_min',
       },
       {
@@ -126,6 +129,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga Poses',
         targetSets: 1,
         targetRange: '1 min',
+        videoUrl: 'https://www.youtube.com/shorts/oMDrs7dPtxI',
         trackingMode: 'duration_min',
       },
       {
@@ -134,6 +138,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga Poses',
         targetSets: 2,
         targetRange: '30 sec',
+        videoUrl: 'https://www.youtube.com/shorts/fG6uUKbQbws',
         trackingMode: 'timed_sec',
       },
       {
@@ -142,6 +147,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga Poses',
         targetSets: 1,
         targetRange: '5 mins',
+        videoUrl: 'https://www.youtube.com/shorts/wb5H7nSceFQ',
         trackingMode: 'duration_min',
       },
       {
@@ -150,6 +156,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga Poses',
         targetSets: 1,
         targetRange: '5 mins',
+        videoUrl: 'https://www.youtube.com/shorts/VtHw7rq7-Y8',
         trackingMode: 'duration_min',
       },
     ],
@@ -185,6 +192,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Yoga (15–20 mins)',
         targetSets: 1,
         targetRange: '15–20 mins',
+        videoUrl: 'https://www.youtube.com/shorts/fUGoCRCn_6A',
         trackingMode: 'duration_min',
       },
     ],
@@ -201,6 +209,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Bodyweight Squats',
         targetSets: 3,
         targetRange: '12 reps',
+        videoUrl: 'https://www.youtube.com/shorts/-5LhNSMBrEs',
         trackingMode: 'reps',
       },
       {
@@ -208,6 +217,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Glute Bridges',
         targetSets: 3,
         targetRange: '15 reps',
+        videoUrl: 'https://www.youtube.com/shorts/LORVjN2bg5o',
         trackingMode: 'reps',
       },
       {
@@ -215,6 +225,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Wall Sit',
         targetSets: 2,
         targetRange: '30 sec',
+        videoUrl: 'https://www.youtube.com/shorts/mDdLC-yKudY',
         trackingMode: 'timed_sec',
       },
       {
@@ -222,6 +233,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Step-Ups on Stairs',
         targetSets: 3,
         targetRange: '10 each leg',
+        videoUrl: 'https://www.youtube.com/shorts/R8W8DA4jqvI',
         trackingMode: 'reps',
         perSide: true,
       },
@@ -230,6 +242,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Donkey Kicks',
         targetSets: 3,
         targetRange: '12 reps',
+        videoUrl: 'https://www.youtube.com/shorts/KDmxshCrqA4',
         trackingMode: 'reps',
         perSide: true,
       },
@@ -238,6 +251,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Standing Calf Raises',
         targetSets: 2,
         targetRange: '20 reps',
+        videoUrl: 'https://www.youtube.com/shorts/fZYTVO9-Ggk',
         trackingMode: 'reps',
       },
     ],
@@ -307,6 +321,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Surya Namaskar (slow pace)',
         targetSets: 1,
         targetRange: '5 rounds',
+        videoUrl: 'https://www.youtube.com/watch?v=1xRX1MuoImw',
         trackingMode: 'rounds',
       },
       {
@@ -314,6 +329,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Bridge Pose',
         targetSets: 2,
         targetRange: '30 sec',
+        videoUrl: 'https://www.youtube.com/shorts/fG6uUKbQbws',
         trackingMode: 'timed_sec',
       },
       {
@@ -321,6 +337,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Legs Up the Wall',
         targetSets: 1,
         targetRange: '5 min',
+        videoUrl: 'https://www.youtube.com/shorts/wb5H7nSceFQ',
         trackingMode: 'duration_min',
       },
       {
@@ -337,6 +354,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Surya Namaskar',
         targetSets: 1,
         targetRange: '5 rounds',
+        videoUrl: 'https://www.youtube.com/watch?v=1xRX1MuoImw',
         trackingMode: 'rounds',
       },
       {
@@ -376,6 +394,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Core',
         targetSets: 1,
         targetRange: '10/side',
+        videoUrl: 'https://www.youtube.com/shorts/L91QMACdA6Q',
         trackingMode: 'reps',
         perSide: true,
       },
@@ -385,6 +404,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Core',
         targetSets: 1,
         targetRange: '15/side',
+        videoUrl: 'https://www.youtube.com/shorts/TdfRsUbODlM',
         trackingMode: 'reps',
         perSide: true,
       },
@@ -394,6 +414,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Core',
         targetSets: 2,
         targetRange: '30 sec',
+        videoUrl: 'https://www.youtube.com/shorts/hbkaSfrQ2nI',
         trackingMode: 'timed_sec',
       },
       {
@@ -402,6 +423,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Core',
         targetSets: 1,
         targetRange: '15 reps',
+        videoUrl: 'https://www.youtube.com/shorts/cFDS2S6Vqis',
         trackingMode: 'reps',
       },
     ],
@@ -445,6 +467,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         section: 'Core',
         targetSets: 1,
         targetRange: '15 reps',
+        videoUrl: 'https://www.youtube.com/shorts/LORVjN2bg5o',
         trackingMode: 'reps',
       },
     ],
@@ -461,6 +484,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Wall Push-Ups',
         targetSets: 3,
         targetRange: '10 reps',
+        videoUrl: 'https://www.youtube.com/shorts/BApAd0yDt3Y',
         trackingMode: 'reps',
       },
       {
@@ -468,6 +492,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Dumbbell Shoulder Press (bottle)',
         targetSets: 3,
         targetRange: '10 reps',
+        videoUrl: 'https://www.youtube.com/shorts/V1OXBIyP_hw',
         trackingMode: 'weight_reps',
       },
       {
@@ -475,6 +500,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Backpack Row',
         targetSets: 3,
         targetRange: '12 reps',
+        videoUrl: 'https://www.youtube.com/shorts/ap00C0-AOv4',
         trackingMode: 'weight_reps',
       },
       {
@@ -482,6 +508,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Overhead Tricep Extension',
         targetSets: 3,
         targetRange: '10 reps',
+        videoUrl: 'https://www.youtube.com/shorts/AYqg9S5FrUU',
         trackingMode: 'weight_reps',
       },
       {
@@ -489,6 +516,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Bicep Curl',
         targetSets: 3,
         targetRange: '12 reps',
+        videoUrl: 'https://www.youtube.com/shorts/j1FjaWu5Am4',
         trackingMode: 'weight_reps',
       },
       {
@@ -496,6 +524,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Wall Sit or Isometric Arm Hold',
         targetSets: 2,
         targetRange: '30 sec',
+        videoUrl: 'https://www.youtube.com/shorts/mDdLC-yKudY',
         trackingMode: 'timed_sec',
       },
     ],
@@ -512,6 +541,7 @@ export const FERTILITY_PLAN: FertilityDayPlan[] = [
         name: 'Dumbbell Shoulder Press',
         targetSets: 3,
         targetRange: '10 reps',
+        videoUrl: 'https://www.youtube.com/shorts/V1OXBIyP_hw',
         trackingMode: 'weight_reps',
       },
       {

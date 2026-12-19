@@ -1,13 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Check,
   MessageSquare,
   Minus,
+  Play,
+  PlayCircle,
   Plus,
-  Timer,
+  Square,
   Trash2,
 } from 'lucide-react';
 import { UnitPreference } from '../types';
+import { playTimerChime } from '../utils/sound';
 import {
   FertilityExerciseLog,
   FertilityExerciseTemplate,
@@ -18,9 +21,9 @@ interface FertilityExerciseCardProps {
   template: FertilityExerciseTemplate;
   log: FertilityExerciseLog;
   unit: UnitPreference;
-  onChangeSets: (sets: FertilitySetLog[], triggerRest?: boolean) => void;
+  soundEnabled: boolean;
+  onChangeSets: (sets: FertilitySetLog[]) => void;
   onChangeNote: (note: string) => void;
-  onStartTimer: (seconds: number, label: string) => void;
 }
 
 function parseNumericInput(raw: string): number | null {
@@ -36,27 +39,75 @@ function extractFirstNumber(range: string, fallback: number): number {
   return m ? Number(m[1]) : fallback;
 }
 
+function formatClock(totalSeconds: number): string {
+  const m = Math.floor(totalSeconds / 60);
+  const s = totalSeconds % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
+}
+
 export function FertilityExerciseCard({
   template,
   log,
   unit,
+  soundEnabled,
   onChangeSets,
   onChangeNote,
-  onStartTimer,
 }: FertilityExerciseCardProps) {
   const [showNote, setShowNote] = useState(() => Boolean(log.note?.trim()));
+
+  // Inline timer state for timed exercises
+  const [runningIdx, setRunningIdx] = useState<number | null>(null);
+  const [remainingSec, setRemainingSec] = useState<number>(0);
+  const [initialSec, setInitialSec] = useState<number>(0);
+
+  const isTimedExercise =
+    template.trackingMode === 'timed_sec' ||
+    template.trackingMode === 'duration_min';
 
   const completedCount = log.sets.filter((s) => s.completed).length;
   const isAllDone = log.sets.length > 0 && completedCount >= log.sets.length;
   const weightStep = unit === 'kg' ? 2.5 : 5;
 
-  const updateSet = (
-    idx: number,
-    patch: Partial<FertilitySetLog>,
-    triggerRest = false
-  ) => {
+  useEffect(() => {
+    if (runningIdx === null) return;
+    const id = window.setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          if (soundEnabled) playTimerChime();
+          // Auto-complete set when countdown hits 0
+          const finishedIdx = runningIdx;
+          setRunningIdx(null);
+          const next = log.sets.map((s, i) => {
+            if (i !== finishedIdx) return s;
+            if (template.trackingMode === 'timed_sec') {
+              return { ...s, seconds: initialSec, completed: true };
+            }
+            return {
+              ...s,
+              minutes: Math.max(1, Math.round(initialSec / 60)),
+              completed: true,
+            };
+          });
+          onChangeSets(next);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [
+    runningIdx,
+    initialSec,
+    log.sets,
+    onChangeSets,
+    soundEnabled,
+    template.trackingMode,
+  ]);
+
+  const updateSet = (idx: number, patch: Partial<FertilitySetLog>) => {
     const next = log.sets.map((s, i) => (i === idx ? { ...s, ...patch } : s));
-    onChangeSets(next, triggerRest);
+    onChangeSets(next);
   };
 
   const adjustField = (
@@ -69,10 +120,53 @@ export function FertilityExerciseCard({
     updateSet(idx, { [field]: nextVal });
   };
 
+  const handleToggleStartStopTimer = (idx: number) => {
+    const set = log.sets[idx];
+    if (runningIdx === idx) {
+      // Stop timer and mark set as completed
+      const elapsed = Math.max(1, initialSec - remainingSec);
+      setRunningIdx(null);
+      if (template.trackingMode === 'timed_sec') {
+        updateSet(idx, {
+          seconds: set.seconds ?? elapsed,
+          completed: true,
+        });
+      } else {
+        const minsDone =
+          set.minutes ?? Math.max(1, Math.round(elapsed / 60));
+        updateSet(idx, {
+          minutes: minsDone,
+          completed: true,
+        });
+      }
+      return;
+    }
+
+    // Start timer for this set
+    const totalSec =
+      template.trackingMode === 'timed_sec'
+        ? Math.max(
+            1,
+            set.seconds ?? extractFirstNumber(template.targetRange, 30)
+          )
+        : Math.max(
+            60,
+            (set.minutes ?? extractFirstNumber(template.targetRange, 5)) * 60
+          );
+
+    setInitialSec(totalSec);
+    setRemainingSec(totalSec);
+    setRunningIdx(idx);
+  };
+
   const handleToggleDone = (idx: number) => {
     const current = log.sets[idx];
     const nextDone = !current.completed;
     const patch: Partial<FertilitySetLog> = { completed: nextDone };
+
+    if (runningIdx === idx && nextDone) {
+      setRunningIdx(null);
+    }
 
     if (nextDone) {
       if (
@@ -99,12 +193,7 @@ export function FertilityExerciseCard({
       }
     }
 
-    const shouldTriggerRest =
-      nextDone &&
-      (template.trackingMode === 'weight_reps' ||
-        template.trackingMode === 'reps');
-
-    updateSet(idx, patch, shouldTriggerRest);
+    updateSet(idx, patch);
   };
 
   const handleAddSet = () => {
@@ -130,12 +219,8 @@ export function FertilityExerciseCard({
 
   const handleRemoveSet = (idx: number) => {
     if (log.sets.length <= 1) return;
+    if (runningIdx === idx) setRunningIdx(null);
     onChangeSets(log.sets.filter((_, i) => i !== idx));
-  };
-
-  const getTimerSeconds = () => {
-    const base = extractFirstNumber(template.targetRange, 30);
-    return template.trackingMode === 'duration_min' ? base * 60 : base;
   };
 
   return (
@@ -166,9 +251,22 @@ export function FertilityExerciseCard({
             </span>
           </div>
 
-          <h3 id={`f-ex-title-${template.id}`} className="exercise-card__title">
-            {template.name}
-          </h3>
+          <div className="exercise-card__title-row">
+            <h3 id={`f-ex-title-${template.id}`} className="exercise-card__title">
+              {template.name}
+            </h3>
+            {template.videoUrl && (
+              <a
+                href={template.videoUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="video-icon-link"
+                aria-label={`Watch tutorial video for ${template.name}`}
+              >
+                <PlayCircle size={20} aria-hidden="true" />
+              </a>
+            )}
+          </div>
 
           {template.cue && (
             <p className="exercise-card__cue">{template.cue}</p>
@@ -176,18 +274,6 @@ export function FertilityExerciseCard({
         </div>
 
         <div className="exercise-card__actions">
-          {(template.trackingMode === 'timed_sec' ||
-            template.trackingMode === 'duration_min') && (
-            <button
-              type="button"
-              className="btn-ghost-sm"
-              onClick={() => onStartTimer(getTimerSeconds(), template.name)}
-              aria-label={`Start timer for ${template.name}`}
-            >
-              <Timer size={15} aria-hidden="true" />
-              <span>Timer</span>
-            </button>
-          )}
           <button
             type="button"
             className="btn-ghost-sm"
@@ -205,6 +291,7 @@ export function FertilityExerciseCard({
         {log.sets.map((set, idx) => {
           const setNum = idx + 1;
           const targetDefault = extractFirstNumber(template.targetRange, 10);
+          const isRunning = runningIdx === idx;
 
           return (
             <div
@@ -432,6 +519,29 @@ export function FertilityExerciseCard({
               )}
 
               <div className="set-row__end-actions">
+                {isTimedExercise && (
+                  <button
+                    type="button"
+                    className={`timer-toggle-btn ${
+                      isRunning ? 'is-running' : ''
+                    }`}
+                    aria-pressed={isRunning}
+                    onClick={() => handleToggleStartStopTimer(idx)}
+                  >
+                    {isRunning ? (
+                      <>
+                        <Square size={15} aria-hidden="true" />
+                        <span>Stop · {formatClock(remainingSec)}</span>
+                      </>
+                    ) : (
+                      <>
+                        <Play size={15} aria-hidden="true" />
+                        <span>Start</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
                 <button
                   type="button"
                   className={`set-done-btn ${set.completed ? 'is-done' : ''}`}

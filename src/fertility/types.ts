@@ -23,6 +23,7 @@ export interface FertilityExerciseTemplate {
   targetSets: number;
   targetRange: string;
   cue?: string;
+  videoUrl?: string;
   trackingMode: FertilityTrackingMode;
   perSide?: boolean;
   optional?: boolean;
@@ -45,6 +46,7 @@ export interface BreathingExercise {
   subtitle: string;
   target: string;
   suggestedSeconds: number;
+  videoUrl?: string;
   steps: string[];
 }
 

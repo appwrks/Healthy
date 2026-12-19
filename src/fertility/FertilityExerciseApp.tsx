@@ -14,12 +14,9 @@ import {
   ListChecks,
   Settings,
   Sparkles,
-  Timer,
   Wind,
 } from 'lucide-react';
-import { RestTimerBar } from '../components/RestTimerBar';
 import { UnitPreference } from '../types';
-import { playTimerChime } from '../utils/sound';
 import {
   formatReadableDate,
   getTodayDateStr,
@@ -56,7 +53,6 @@ type FertilityView = 'workout' | 'breathing' | 'history';
 
 interface FertilityExerciseAppProps {
   unit: UnitPreference;
-  restSeconds: number;
   soundEnabled: boolean;
   onBackToPrograms: () => void;
   onOpenSettings: () => void;
@@ -64,7 +60,6 @@ interface FertilityExerciseAppProps {
 
 export function FertilityExerciseApp({
   unit,
-  restSeconds,
   soundEnabled,
   onBackToPrograms,
   onOpenSettings,
@@ -82,40 +77,9 @@ export function FertilityExerciseApp({
 
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
 
-  // Timer state
-  const [timerVisible, setTimerVisible] = useState(false);
-  const [timerRunning, setTimerRunning] = useState(false);
-  const [timerRemaining, setTimerRemaining] = useState(60);
-  const [timerTotal, setTimerTotal] = useState(60);
-  const [timerLabel, setTimerLabel] = useState('Timer');
-
   useEffect(() => {
     saveFertilityState(state);
   }, [state]);
-
-  useEffect(() => {
-    if (!timerRunning) return;
-    const id = window.setInterval(() => {
-      setTimerRemaining((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          if (soundEnabled) playTimerChime();
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [timerRunning, soundEnabled]);
-
-  const startTimer = (seconds: number, label = 'Timer') => {
-    if (seconds <= 0) return;
-    setTimerLabel(label);
-    setTimerTotal(seconds);
-    setTimerRemaining(seconds);
-    setTimerRunning(true);
-    setTimerVisible(true);
-  };
 
   const todayStr = getTodayDateStr();
   const orderedDays = state.rotationQueue.map((id) => getFertilityDayPlan(id));
@@ -212,8 +176,7 @@ export function FertilityExerciseApp({
 
   const handleUpdateExerciseSets = (
     template: FertilityExerciseTemplate,
-    sets: FertilitySetLog[],
-    triggerRest = false
+    sets: FertilitySetLog[]
   ) => {
     const hasData = sets.some(
       (s) =>
@@ -247,10 +210,6 @@ export function FertilityExerciseApp({
         };
       }
     );
-
-    if (triggerRest && restSeconds > 0) {
-      startTimer(restSeconds, 'Rest Timer');
-    }
   };
 
   const handleUpdateExerciseNote = (
@@ -298,15 +257,30 @@ export function FertilityExerciseApp({
   const handleToggleBreathing = (breathingId: string) => {
     setState((prev) => {
       const prevForDate = prev.dailyBreathing[selectedDate] ?? {};
-      const nextForDate = {
-        ...prevForDate,
-        [breathingId]: !prevForDate[breathingId],
-      };
       return {
         ...prev,
         dailyBreathing: {
           ...prev.dailyBreathing,
-          [selectedDate]: nextForDate,
+          [selectedDate]: {
+            ...prevForDate,
+            [breathingId]: !prevForDate[breathingId],
+          },
+        },
+      };
+    });
+  };
+
+  const handleMarkBreathingDone = (breathingId: string) => {
+    setState((prev) => {
+      const prevForDate = prev.dailyBreathing[selectedDate] ?? {};
+      return {
+        ...prev,
+        dailyBreathing: {
+          ...prev.dailyBreathing,
+          [selectedDate]: {
+            ...prevForDate,
+            [breathingId]: true,
+          },
         },
       };
     });
@@ -363,7 +337,7 @@ export function FertilityExerciseApp({
   }
 
   return (
-    <div className={`app-shell ${timerVisible ? 'has-timer-bar' : ''}`}>
+    <div className="app-shell fertility-theme">
       <a href="#fertility-main-heading" className="skip-link visually-hidden">
         Skip to main content
       </a>
@@ -421,22 +395,6 @@ export function FertilityExerciseApp({
           </nav>
 
           <div className="header-actions">
-            <button
-              type="button"
-              className="btn-icon"
-              onClick={() => {
-                if (timerVisible) {
-                  setTimerVisible(false);
-                  setTimerRunning(false);
-                } else {
-                  startTimer(restSeconds || 60, 'Timer');
-                }
-              }}
-              aria-label={timerVisible ? 'Hide timer' : 'Open timer'}
-              aria-pressed={timerVisible}
-            >
-              <Timer size={18} aria-hidden="true" />
-            </button>
             <button
               type="button"
               className="btn-icon"
@@ -787,17 +745,13 @@ export function FertilityExerciseApp({
                           template={template}
                           log={log}
                           unit={unit}
-                          onChangeSets={(sets, triggerRest) =>
-                            handleUpdateExerciseSets(
-                              template,
-                              sets,
-                              triggerRest
-                            )
+                          soundEnabled={soundEnabled}
+                          onChangeSets={(sets) =>
+                            handleUpdateExerciseSets(template, sets)
                           }
                           onChangeNote={(note) =>
                             handleUpdateExerciseNote(template, note)
                           }
-                          onStartTimer={startTimer}
                         />
                       );
                     })}
@@ -813,9 +767,10 @@ export function FertilityExerciseApp({
             selectedDate={selectedDate}
             breathingDone={todayBreathing}
             workdayCounts={todayWorkday}
+            soundEnabled={soundEnabled}
             onToggleBreathing={handleToggleBreathing}
+            onMarkBreathingDone={handleMarkBreathingDone}
             onIncrementWorkday={handleIncrementWorkday}
-            onStartTimer={startTimer}
           />
         )}
 
@@ -840,35 +795,6 @@ export function FertilityExerciseApp({
           />
         )}
       </main>
-
-      <RestTimerBar
-        remaining={timerRemaining}
-        total={timerTotal}
-        running={timerRunning}
-        visible={timerVisible}
-        label={timerLabel}
-        onToggleRun={() => {
-          if (timerRemaining === 0) {
-            setTimerRemaining(timerTotal);
-            setTimerRunning(true);
-          } else {
-            setTimerRunning((r) => !r);
-          }
-        }}
-        onAddSeconds={(delta) => {
-          setTimerRemaining((r) => r + delta);
-          setTimerTotal((t) => Math.max(t, timerRemaining + delta));
-        }}
-        onReset={(sec) => {
-          setTimerTotal(sec);
-          setTimerRemaining(sec);
-          setTimerRunning(true);
-        }}
-        onClose={() => {
-          setTimerVisible(false);
-          setTimerRunning(false);
-        }}
-      />
     </div>
   );
 }

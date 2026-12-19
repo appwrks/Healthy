@@ -1,42 +1,83 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Briefcase,
   Check,
   ChevronDown,
   ChevronUp,
+  Play,
+  PlayCircle,
   Plus,
   RotateCcw,
-  Timer,
+  Square,
   Wind,
 } from 'lucide-react';
+import { playTimerChime } from '../utils/sound';
+import { formatReadableDate } from '../utils/workoutHelpers';
 import {
   MORNING_BREATHING_EXERCISES,
   WORKDAY_MOVEMENT_ITEMS,
 } from './fertilityPlan';
-import { formatReadableDate } from '../utils/workoutHelpers';
 
 interface BreathingAndMovementViewProps {
   selectedDate: string;
   breathingDone: Record<string, boolean>;
   workdayCounts: Record<string, number>;
+  soundEnabled: boolean;
   onToggleBreathing: (id: string) => void;
+  onMarkBreathingDone: (id: string) => void;
   onIncrementWorkday: (id: string, delta: number) => void;
-  onStartTimer: (seconds: number, label: string) => void;
+}
+
+function formatClock(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${String(s).padStart(2, '0')}`;
 }
 
 export function BreathingAndMovementView({
   selectedDate,
   breathingDone,
   workdayCounts,
+  soundEnabled,
   onToggleBreathing,
+  onMarkBreathingDone,
   onIncrementWorkday,
-  onStartTimer,
 }: BreathingAndMovementViewProps) {
   const [expandedId, setExpandedId] = useState<string | null>('bhramari');
+  const [runningId, setRunningId] = useState<string | null>(null);
+  const [remainingSec, setRemainingSec] = useState(0);
 
   const doneCount = MORNING_BREATHING_EXERCISES.filter(
     (b) => breathingDone[b.id]
   ).length;
+
+  useEffect(() => {
+    if (!runningId) return;
+    const id = window.setInterval(() => {
+      setRemainingSec((prev) => {
+        if (prev <= 1) {
+          window.clearInterval(id);
+          if (soundEnabled) playTimerChime();
+          const finishedId = runningId;
+          setRunningId(null);
+          onMarkBreathingDone(finishedId);
+          return 0;
+        }
+        return prev - 1;
+      });
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [runningId, soundEnabled, onMarkBreathingDone]);
+
+  const handleToggleStartStop = (id: string, suggestedSeconds: number) => {
+    if (runningId === id) {
+      setRunningId(null);
+      onMarkBreathingDone(id);
+      return;
+    }
+    setRemainingSec(suggestedSeconds);
+    setRunningId(id);
+  };
 
   return (
     <div className="fertility-extras">
@@ -62,6 +103,7 @@ export function BreathingAndMovementView({
           {MORNING_BREATHING_EXERCISES.map((item) => {
             const isDone = Boolean(breathingDone[item.id]);
             const isExpanded = expandedId === item.id;
+            const isRunning = runningId === item.id;
 
             return (
               <article
@@ -71,23 +113,47 @@ export function BreathingAndMovementView({
                 <div className="breathing-card__top">
                   <div className="breathing-card__info">
                     <span className="badge badge-target">{item.target}</span>
-                    <h3 className="breathing-card__title">{item.name}</h3>
+                    <div className="exercise-card__title-row">
+                      <h3 className="breathing-card__title">{item.name}</h3>
+                      {item.videoUrl && (
+                        <a
+                          href={item.videoUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="video-icon-link"
+                          aria-label={`Watch tutorial video for ${item.name}`}
+                        >
+                          <PlayCircle size={20} aria-hidden="true" />
+                        </a>
+                      )}
+                    </div>
                     <p className="breathing-card__sub">{item.subtitle}</p>
                   </div>
 
                   <div className="breathing-card__actions">
                     <button
                       type="button"
-                      className="btn-ghost-sm"
+                      className={`timer-toggle-btn ${
+                        isRunning ? 'is-running' : ''
+                      }`}
+                      aria-pressed={isRunning}
                       onClick={() =>
-                        onStartTimer(item.suggestedSeconds, item.name)
+                        handleToggleStartStop(item.id, item.suggestedSeconds)
                       }
-                      aria-label={`Start ${Math.round(
-                        item.suggestedSeconds / 60
-                      )} minute timer for ${item.name}`}
                     >
-                      <Timer size={15} aria-hidden="true" />
-                      <span>{Math.round(item.suggestedSeconds / 60)}m</span>
+                      {isRunning ? (
+                        <>
+                          <Square size={15} aria-hidden="true" />
+                          <span>Stop · {formatClock(remainingSec)}</span>
+                        </>
+                      ) : (
+                        <>
+                          <Play size={15} aria-hidden="true" />
+                          <span>
+                            Start ({Math.round(item.suggestedSeconds / 60)}m)
+                          </span>
+                        </>
+                      )}
                     </button>
 
                     <button

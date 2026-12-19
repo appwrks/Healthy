@@ -338,7 +338,6 @@ export function App() {
       return (
         <FertilityExerciseApp
           unit={state.settings.unit}
-          restSeconds={state.settings.restSeconds}
           soundEnabled={state.settings.soundEnabled}
           onBackToPrograms={() => setActiveProgram('home')}
           onOpenSettings={() => setSettingsOpen(true)}
